@@ -275,17 +275,38 @@ function readWb(file) {
   });
 }
 
-const ROSTER_HEADERS = new Set(['שם','שם תלמיד','שם תלמיד/ה','שם התלמיד','שם התלמידה']);
-
 function parseRoster(wb) {
   const ws   = wb.Sheets[wb.SheetNames[0]];
   const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
   const out  = [];
-  for (const row of rows) {
-    const name = norm(row[0]);
-    if (!name || ROSTER_HEADERS.has(name)) continue;
-    if (!isNaN(+name) && name !== '') continue;
-    const genderRaw = norm(row[4]);
+
+  // find header row and column indices by header text
+  let firstCol = -1, lastCol = -1, genderCol = 4, hdrRow = -1;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]; if (!row) continue;
+    for (let j = 0; j < row.length; j++) {
+      const h = norm(row[j]);
+      if (h === 'שם' || h.includes('פרטי') || (h.includes('שם') && !h.includes('משפחה') && firstCol < 0)) firstCol = j;
+      if (h.includes('משפחה')) lastCol = j;
+    }
+    if (firstCol >= 0 || lastCol >= 0) { hdrRow = i; break; }
+  }
+
+  for (let i = (hdrRow >= 0 ? hdrRow+1 : 0); i < rows.length; i++) {
+    const row = rows[i]; if (!row) continue;
+    let name;
+    if (firstCol >= 0 && lastCol >= 0) {
+      const first = norm(row[firstCol]);
+      const last  = norm(row[lastCol]);
+      if (!first && !last) continue;
+      name = (first + ' ' + last).trim();
+    } else if (firstCol >= 0) {
+      name = norm(row[firstCol]);
+    } else {
+      name = norm(row[0]);
+    }
+    if (!name || !isNaN(+name)) continue;
+    const genderRaw = norm(row[genderCol]);
     const gender    = genderRaw.includes('נקבה') ? 'נקבה' : 'זכר';
     out.push({name, gender});
   }
@@ -803,12 +824,24 @@ function renderTab3() {
 // ══════════════════════════ NAME MATCHING ══════════════════════════
 function findStudentScores(task, rosterName) {
   const rn = norm(rosterName);
-  // exact match first
+
+  // exact match
   if (task.students[rn] !== undefined) return task.students[rn];
-  // fuzzy: try every key
+
+  // try every key with normalized comparison
   for (const [k,v] of Object.entries(task.students)) {
     if (norm(k) === rn) return v;
   }
+
+  // try reversed order (last first) — report files sometimes store "משפחה פרטי"
+  const parts = rn.split(' ');
+  if (parts.length >= 2) {
+    const reversed = parts.slice(1).join(' ') + ' ' + parts[0];
+    for (const [k,v] of Object.entries(task.students)) {
+      if (norm(k) === reversed) return v;
+    }
+  }
+
   return null;
 }
 </script>
