@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>דוח ביצועים כיתתי</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#f0f2f5;color:#222;direction:rtl}
+h1{font-size:1.5rem;font-weight:700}
+
+/* ── UPLOAD SCREEN ── */
+#uploadScreen{max-width:700px;margin:40px auto;padding:24px}
+#uploadScreen h1{margin-bottom:24px;text-align:center}
+.upload-section{background:#fff;border-radius:12px;padding:20px;margin-bottom:20px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.upload-section h2{font-size:1rem;margin-bottom:12px;color:#444}
+.dropzone{border:2px dashed #bbb;border-radius:8px;padding:24px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;color:#888;font-size:.9rem}
+.dropzone:hover,.dropzone.dragover{border-color:#3498db;background:#eaf4fb;color:#3498db}
+.file-list{margin-top:10px}
+.file-item{display:flex;align-items:center;justify-content:space-between;background:#f8f8f8;border-radius:6px;padding:6px 10px;margin-top:6px;font-size:.85rem}
+.file-item .rm{cursor:pointer;color:#e74c3c;font-weight:700;padding:0 4px}
+#generateBtn{display:block;width:100%;padding:14px;background:#2ecc71;color:#fff;border:none;border-radius:8px;font-size:1.1rem;font-weight:700;cursor:pointer;transition:background .2s}
+#generateBtn:disabled{background:#aaa;cursor:not-allowed}
+#generateBtn:not(:disabled):hover{background:#27ae60}
+#uploadErr{color:#e74c3c;font-size:.85rem;margin-top:8px;display:none}
+
+/* ── REPORT SCREEN ── */
+#reportScreen{display:none;max-width:1200px;margin:0 auto;padding:20px}
+.rpt-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+.hdr-btns{display:flex;gap:8px}
+.print-btn,.back-btn{padding:8px 16px;border:none;border-radius:6px;cursor:pointer;font-size:.9rem;font-weight:600}
+.print-btn{background:#3498db;color:#fff}
+.back-btn{background:#ecf0f1;color:#555}
+
+/* ── LEGEND ── */
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center}
+.legend-lbl{font-weight:600;font-size:.85rem;color:#555}
+.lbadge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:.78rem;font-weight:600;color:#fff}
+.lb-excellent{background:#27ae60}
+.lb-good{background:#2980b9}
+.lb-basic{background:#16a085}
+.lb-struggle{background:#e67e22}
+.lb-far{background:#e74c3c}
+.lb-notdone{background:#95a5a6}
+.lb-notstarted{background:#bdc3c7;color:#555}
+
+/* ── FILTERS ── */
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.filter-btn{padding:6px 14px;border:2px solid #ddd;border-radius:20px;background:#fff;cursor:pointer;font-size:.85rem;transition:all .2s}
+.filter-btn.active,.filter-btn:hover{border-color:#3498db;background:#3498db;color:#fff}
+
+/* ── TABS ── */
+.tabs{background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden}
+.tab-btns{display:flex;border-bottom:2px solid #ecf0f1}
+.tab-btn{flex:1;padding:12px;border:none;background:none;cursor:pointer;font-size:.9rem;font-weight:600;color:#888;transition:all .2s}
+.tab-btn.active{color:#3498db;border-bottom:3px solid #3498db;margin-bottom:-2px}
+.tab-pane{display:none;padding:20px}
+.tab-pane.active{display:block}
+
+/* ── TABLE ── */
+.rpt-table{width:100%;border-collapse:collapse;font-size:.82rem}
+.rpt-table th{background:#2c3e50;color:#fff;padding:8px 10px;text-align:center;white-space:nowrap}
+.rpt-table td{padding:7px 10px;border-bottom:1px solid #eee;text-align:center;vertical-align:middle}
+.rpt-table tr:hover td{background:#f5f8ff}
+.rpt-table td:first-child{text-align:right;font-weight:600}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.75rem;font-weight:600;color:#fff}
+
+/* ── STUDENT CARDS ── */
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.card{background:#fff;border-radius:10px;padding:16px;box-shadow:0 2px 6px rgba(0,0,0,.08);border-top:4px solid #3498db}
+.card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.card-name{font-weight:700;font-size:1rem}
+.card-task{font-size:.8rem;color:#888;margin-top:2px}
+.card-avg{text-align:left}
+.card-avg .avg-val{font-size:1.4rem;font-weight:700}
+.card-avg .avg-basis{font-size:.72rem;color:#888;display:block}
+.card-levels{margin-bottom:12px}
+.level-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #f0f0f0;font-size:.82rem}
+.level-row:last-child{border-bottom:none}
+.level-name{color:#555;font-weight:600}
+.level-score{font-weight:700}
+.progress-wrap{margin-top:10px}
+.progress-label{font-size:.75rem;color:#888;margin-bottom:4px;display:flex;justify-content:space-between}
+.progress-bar{height:8px;background:#eee;border-radius:4px;overflow:hidden}
+.progress-fill{height:100%;background:#3498db;border-radius:4px;transition:width .5s}
+.bands-row{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+.band-chip{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:10px;font-size:.72rem;font-weight:600;color:#fff}
+.notstarted-text{color:#aaa;font-style:italic;font-size:.9rem}
+
+/* ── SUMMARY ── */
+.summary-section{margin-bottom:28px;padding:16px;border:1px solid #eee;border-radius:8px}
+.summary-task-name{font-size:1rem;font-weight:700;margin-bottom:12px;color:#2c3e50}
+.summary-stats{display:flex;gap:24px;margin-bottom:16px;flex-wrap:wrap}
+.stat-box{text-align:center;background:#f8f8f8;border-radius:8px;padding:10px 20px}
+.stat-val{font-size:1.5rem;font-weight:700;color:#2c3e50}
+.stat-lbl{font-size:.75rem;color:#888}
+.chart-wrap{display:flex;flex-direction:column;gap:4px}
+.chart-row{display:flex;align-items:center;gap:8px;font-size:.8rem}
+.chart-lbl{width:100px;text-align:right;font-weight:600;color:#555}
+.chart-bar-wrap{flex:1;background:#eee;border-radius:4px;height:22px;overflow:hidden}
+.chart-bar{height:100%;border-radius:4px;transition:width .5s;display:flex;align-items:center;justify-content:flex-end;padding-left:6px;font-size:.72rem;color:#fff;font-weight:600}
+.chart-num{width:40px;text-align:right;color:#555;font-weight:600}
+
+@media print{
+  #uploadScreen{display:none!important}
+  .hdr-btns{display:none}
+  .filters{display:none}
+  .tab-btns{display:none}
+  .tab-pane{display:block!important;break-inside:avoid}
+  .card{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ UPLOAD SCREEN ═══════════════ -->
+<div id="uploadScreen">
+  <h1>📊 דוח ביצועים כיתתי</h1>
+
+  <div class="upload-section">
+    <h2>קבצי דוח (אחד או יותר)</h2>
+    <div class="dropzone" id="dzReports" onclick="document.getElementById('inReports').click()">
+      גרור קבצי Excel לכאן, או לחץ לבחירה
+    </div>
+    <input type="file" id="inReports" accept=".xlsx,.xls" multiple style="display:none">
+    <div class="file-list" id="listReports"></div>
+    <div id="uploadErr"></div>
+  </div>
+
+  <div class="upload-section">
+    <h2>קובץ רשימת כיתה</h2>
+    <div class="dropzone" id="dzClass" onclick="document.getElementById('inClass').click()">
+      גרור קובץ Excel לכאן, או לחץ לבחירה
+    </div>
+    <input type="file" id="inClass" accept=".xlsx,.xls" style="display:none">
+    <div class="file-list" id="listClass"></div>
+  </div>
+
+  <button id="generateBtn" onclick="generateReport()" disabled>צור דוח</button>
+</div>
+
+<!-- ═══════════════ REPORT SCREEN ═══════════════ -->
+<div id="reportScreen">
+  <div class="rpt-header">
+    <h1>📊 דוח ביצועים כיתתי</h1>
+    <div class="hdr-btns">
+      <button class="print-btn" onclick="window.print()">🖨️ הדפסה</button>
+      <button class="back-btn" onclick="goBack()">← חזרה להעלאה</button>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span class="legend-lbl">מקרא:</span>
+    <span class="lbadge lb-excellent">מצוין (90–100)</span>
+    <span class="lbadge lb-good">טוב מאוד (75–89)</span>
+    <span class="lbadge lb-basic">טוב (60–74)</span>
+    <span class="lbadge lb-struggle">מתקשה (40–59)</span>
+    <span class="lbadge lb-far">רחוק מהיעד (1–39)</span>
+    <span class="lbadge lb-notdone">לא פתר/לא פתרה (0)</span>
+  </div>
+
+  <div class="filters" id="taskFilters"></div>
+
+  <div class="tabs">
+    <div class="tab-btns">
+      <button class="tab-btn active" onclick="switchTab('t1',this)">טבלת פירוט</button>
+      <button class="tab-btn" onclick="switchTab('t2',this)">כרטיסיות תלמידים</button>
+      <button class="tab-btn" onclick="switchTab('t3',this)">סיכום כיתתי</button>
+    </div>
+    <div class="tab-pane active" id="t1"><div id="t1c"></div></div>
+    <div class="tab-pane" id="t2"><div id="t2c"></div></div>
+    <div class="tab-pane" id="t3"><div id="t3c"></div></div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════ STATE ══════════════════════════
+let roster     = [];   // [{name, gender}]
+let tasks      = {};   // {taskName: {totalQ, questions:[{num,level}], students:{normName:[scores]}}}
+let classFile  = null;
+let reportFiles= [];
+let activeTask = null;
+
+// ══════════════════════════ CONSTANTS ══════════════════════════
+const LEVEL_LABEL = {
+  excellent:'מצוין', good:'טוב מאוד', basic:'טוב',
+  struggle:'מתקשה', far:'רחוק מהיעד', notdone:'לא פתר/לא פתרה'
+};
+const LEVEL_COLOR = {
+  excellent:'#27ae60', good:'#2980b9', basic:'#16a085',
+  struggle:'#e67e22', far:'#e74c3c', notdone:'#95a5a6'
+};
+const LEVEL_NAMES = ['הבנה בסיסית','שאלה מילולית','תובנה גבוהה'];
+
+// ══════════════════════════ UTILS ══════════════════════════
+const norm = s => String(s ?? '').trim().replace(/\s+/g,' ');
+const esc  = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+function getLevel(score) {
+  if (score === null || score === undefined) return null;
+  const n = +score;
+  if (isNaN(n)) return null;
+  if (n === 0)  return 'notdone';
+  if (n >= 90)  return 'excellent';
+  if (n >= 75)  return 'good';
+  if (n >= 60)  return 'basic';
+  if (n >= 40)  return 'struggle';
+  return 'far';
+}
+
+function badge(level) {
+  if (!level) return '';
+  return `<span class="badge lbadge lb-${level}">${LEVEL_LABEL[level]}</span>`;
+}
+
+function bandChip(level, count) {
+  return `<span class="band-chip" style="background:${LEVEL_COLOR[level]}">${LEVEL_LABEL[level]}: ${count}</span>`;
+}
+
+// ══════════════════════════ FILE UPLOAD ══════════════════════════
+function setupDrop(dzId, inputId, onFiles) {
+  const dz  = document.getElementById(dzId);
+  const inp = document.getElementById(inputId);
+  dz.addEventListener('dragover', e=>{ e.preventDefault(); dz.classList.add('dragover'); });
+  dz.addEventListener('dragleave', ()=> dz.classList.remove('dragover'));
+  dz.addEventListener('drop', e=>{
+    e.preventDefault(); dz.classList.remove('dragover');
+    onFiles([...e.dataTransfer.files].filter(f=>/\.xlsx?$/i.test(f.name)));
+  });
+  inp.addEventListener('change', ()=>{ onFiles([...inp.files]); inp.value=''; });
+}
+
+setupDrop('dzReports','inReports', files=>{
+  reportFiles = [...reportFiles, ...files];
+  renderReportList();
+  ready();
+});
+setupDrop('dzClass','inClass', files=>{
+  if (!files.length) return;
+  classFile = files[0];
+  document.getElementById('listClass').innerHTML =
+    `<div class="file-item">📄 ${esc(classFile.name)} <span class="rm" onclick="removeClass(event)">×</span></div>`;
+  ready();
+});
+
+function removeClass(e) {
+  e.stopPropagation(); classFile = null;
+  document.getElementById('listClass').innerHTML = ''; ready();
+}
+function removeReport(e, i) {
+  e.stopPropagation(); reportFiles.splice(i,1); renderReportList(); ready();
+}
+function renderReportList() {
+  document.getElementById('listReports').innerHTML =
+    reportFiles.map((f,i)=>
+      `<div class="file-item">📊 ${esc(f.name)} <span class="rm" onclick="removeReport(event,${i})">×</span></div>`
+    ).join('');
+}
+function ready() {
+  document.getElementById('generateBtn').disabled = !(classFile && reportFiles.length > 0);
+}
+function goBack() {
+  document.getElementById('reportScreen').style.display = 'none';
+  document.getElementById('uploadScreen').style.display = 'block';
+}
+
+// ══════════════════════════ EXCEL PARSING ══════════════════════════
+function readWb(file) {
+  return new Promise((res,rej)=>{
+    const r = new FileReader();
+    r.onload = e=>{ try{ res(XLSX.read(e.target.result,{type:'array'})); }catch(err){ rej(err); } };
+    r.onerror = rej;
+    r.readAsArrayBuffer(file);
+  });
+}
+
+const ROSTER_HEADERS = new Set(['שם','שם תלמיד','שם תלמיד/ה','שם התלמיד','שם התלמידה']);
+
+function parseRoster(wb) {
+  const ws   = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
+  const out  = [];
+  for (const row of rows) {
+    const name = norm(row[0]);
+    if (!name || ROSTER_HEADERS.has(name)) continue;
+    if (!isNaN(+name) && name !== '') continue;
+    const genderRaw = norm(row[4]);
+    const gender    = genderRaw.includes('נקבה') ? 'נקבה' : 'זכר';
+    out.push({name, gender});
+  }
+  return out;
+}
+
+function parseReportFile(wb) {
+  // find sheet
+  const sheetName =
+    wb.SheetNames.find(n => n.trim() === 'ציון לפי שאלה') ||
+    wb.SheetNames.find(n => n.includes('ציון לפי שאלה')) ||
+    wb.SheetNames.find(n => n.includes('ציון')) ||
+    wb.SheetNames[0];
+
+  const ws   = wb.Sheets[sheetName];
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
+
+  let taskName = '', totalQ = 0, hdrIdx = -1, nameCol = -1, levelIdx = -1;
+  const qCols = [];  // [{idx, num}]
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]; if (!row) continue;
+
+    for (let j = 0; j < row.length; j++) {
+      const cell = norm(row[j]);
+
+      // task name
+      if (cell.includes('שם המשימה') && !taskName) {
+        const afterColon = cell.replace(/שם המשימה\s*:?\s*/,'').trim();
+        if (afterColon) {
+          taskName = afterColon;
+        } else {
+          // look right in same row
+          for (let k = j+1; k < row.length; k++) {
+            const s = norm(row[k]);
+            if (s && !s.includes('שם המשימה')) { taskName = s; break; }
+          }
+        }
+      }
+
+      // total questions
+      if (cell.includes('מספר שאלות') && !totalQ) {
+        for (let k = 0; k < row.length; k++) {
+          if (k === j) continue;
+          const n = +row[k];
+          if (!isNaN(n) && n > 0 && n < 500) { totalQ = n; break; }
+        }
+      }
+    }
+
+    // header row with שאלה N
+    const rs = row.map(c => norm(c));
+    if (rs.some(c => /^שאלה\s*\d+$/.test(c))) {
+      hdrIdx = i;
+      for (let j = 0; j < row.length; j++) {
+        const c = rs[j];
+        if (['שם תלמיד/ה','שם','שם התלמיד','שם התלמידה'].includes(c) ||
+            (c.includes('שם') && c.includes('תלמיד') && nameCol < 0))
+          nameCol = j;
+        const m = c.match(/^שאלה\s*(\d+)$/);
+        if (m) qCols.push({idx:j, num:parseInt(m[1])});
+      }
+
+      // look for level row: check i-1 and i+1
+      for (const li of [i-1, i+1]) {
+        if (li < 0 || li >= rows.length) continue;
+        const lr = rows[li]; if (!lr) continue;
+        const lrs = lr.map(c => norm(c));
+        if (lrs.some(c => LEVEL_NAMES.includes(c) || c === 'נושא השאלה')) {
+          levelIdx = li; break;
+        }
+      }
+      // also check if current row label is "נושא השאלה"
+      if (levelIdx < 0) {
+        for (let i2 = 0; i2 < rows.length; i2++) {
+          const r2 = rows[i2]; if (!r2) continue;
+          if (r2.some(c => norm(c) === 'נושא השאלה')) { levelIdx = i2; break; }
+        }
+      }
+      break;
+    }
+  }
+
+  if (!totalQ && qCols.length) totalQ = Math.max(...qCols.map(q => q.num));
+
+  // fallback name col
+  if (nameCol < 0 && hdrIdx >= 0) {
+    const hr = rows[hdrIdx];
+    for (let j = 0; j < hr.length; j++) {
+      const c = norm(hr[j]);
+      if (c && !/^שאלה/.test(c) && !/^\d/.test(c) && !qCols.some(q => q.idx === j)) {
+        nameCol = j; break;
+      }
+    }
+  }
+
+  // build question level map: qNum → levelName
+  const qLevelMap = {};
+  if (levelIdx >= 0) {
+    const lr = rows[levelIdx];
+    for (const {idx, num} of qCols) {
+      const lv = norm(lr[idx]);
+      qLevelMap[num] = LEVEL_NAMES.includes(lv) ? lv : 'הבנה בסיסית';
+    }
+  }
+
+  // build questions list
+  const questions = [];
+  for (const {num} of qCols.sort((a,b)=>a.num-b.num)) {
+    questions.push({num, level: qLevelMap[num] || 'הבנה בסיסית'});
+  }
+
+  // parse student scores
+  const students = {};
+  const SKIP = ['ממוצע','סה"כ','סהכ'];
+
+  if (hdrIdx >= 0 && nameCol >= 0 && qCols.length) {
+    for (let i = hdrIdx+1; i < rows.length; i++) {
+      const row = rows[i]; if (!row) continue;
+      const raw = row[nameCol];
+      if (raw === null || raw === undefined) continue;
+      const name = norm(raw);
+      if (!name) continue;
+      if (SKIP.some(w => name.includes(w))) continue;
+
+      const scores = new Array(totalQ).fill(null);
+      for (const {idx, num} of qCols) {
+        if (num < 1 || num > totalQ) continue;
+        const val = row[idx];
+        if (val === null || val === undefined || String(val).trim() === '' || String(val).trim() === '-') {
+          scores[num-1] = null;  // not attempted
+        } else {
+          const n = +val;
+          scores[num-1] = isNaN(n) ? null : n;
+        }
+      }
+      students[name] = scores;
+    }
+  }
+
+  const hasLevels = Object.keys(qLevelMap).length > 0 &&
+    questions.some(q => q.level !== 'הבנה בסיסית');
+
+  return { taskName: taskName || 'משימה', totalQ, questions, students, hasLevels };
+}
+
+function mergeTasks(existing, incoming) {
+  const totalQ = Math.max(existing.totalQ, incoming.totalQ);
+  // merge questions arrays (keep all unique nums, preserve levels)
+  const qMap = {};
+  for (const q of existing.questions) qMap[q.num] = q;
+  for (const q of incoming.questions) qMap[q.num] = q;
+  const questions = Object.values(qMap).sort((a,b)=>a.num-b.num);
+  const students  = {};
+
+  for (const [n,sc] of Object.entries(existing.students)) {
+    students[n] = [...sc];
+    while (students[n].length < totalQ) students[n].push(null);
+  }
+  for (const [n,sc] of Object.entries(incoming.students)) {
+    if (!students[n]) {
+      students[n] = [...sc];
+      while (students[n].length < totalQ) students[n].push(null);
+    } else {
+      const ex = students[n];
+      for (let i = 0; i < Math.max(ex.length, sc.length); i++) {
+        const a = ex[i] ?? null, b = sc[i] ?? null;
+        ex[i] = (a === null) ? b : (b === null) ? a : Math.max(a,b);
+      }
+    }
+  }
+  const hasLevels = existing.hasLevels || incoming.hasLevels;
+  return {totalQ, questions, students, hasLevels};
+}
+
+// ══════════════════════════ STATS ══════════════════════════
+function computeStudentStats(scores, questions, totalQ, gender) {
+  if (!scores) return null;
+
+  const answered   = scores.filter(s => s !== null && s !== undefined);
+  const solvedScrs = answered.filter(s => s > 0);
+  const allZeroOrEmpty = answered.length === 0 || answered.every(s => s === 0);
+
+  if (allZeroOrEmpty) return {notStarted: true};
+
+  const avg = solvedScrs.length > 0
+    ? Math.round(solvedScrs.reduce((a,b)=>a+b,0) / solvedScrs.length) : null;
+
+  const bands = {excellent:0, good:0, basic:0, struggle:0, far:0, notdone:0};
+  for (const s of answered) {
+    const lv = getLevel(s);
+    if (lv) bands[lv]++;
+  }
+
+  // per-level stats
+  const levelStats = {};
+  for (const ln of LEVEL_NAMES) {
+    const qNums = questions.filter(q => q.level === ln).map(q => q.num);
+    if (!qNums.length) continue;
+    const lvScores = qNums.map(n => scores[n-1] ?? null).filter(s => s !== null);
+    const lvSolved = lvScores.filter(s => s > 0);
+    const lvAvg    = lvSolved.length > 0
+      ? Math.round(lvSolved.reduce((a,b)=>a+b,0) / lvSolved.length) : null;
+    levelStats[ln] = {
+      avg: lvAvg,
+      solvedCount: lvSolved.length,
+      totalCount: qNums.length,
+      noAnswer: lvScores.length === 0 || lvScores.every(s => s === 0)
+    };
+  }
+
+  return {
+    notStarted: false,
+    avg,
+    solvedCount: solvedScrs.length,
+    totalQ,
+    answeredCount: answered.length,
+    bands,
+    levelStats,
+    pct: totalQ > 0 ? Math.round(answered.length / totalQ * 100) : 0
+  };
+}
+
+// ══════════════════════════ GENERATE ══════════════════════════
+async function generateReport() {
+  const btn = document.getElementById('generateBtn');
+  const err = document.getElementById('uploadErr');
+  err.style.display = 'none';
+  btn.disabled = true; btn.textContent = 'מעבד...';
+
+  try {
+    // parse roster
+    const rosterWb = await readWb(classFile);
+    roster = parseRoster(rosterWb);
+    if (!roster.length) throw new Error('לא נמצאו תלמידים בקובץ הכיתה');
+
+    // parse report files
+    tasks = {};
+    for (const file of reportFiles) {
+      const wb   = await readWb(file);
+      const data = parseReportFile(wb);
+      const tname = data.taskName;
+      if (tasks[tname]) {
+        tasks[tname] = mergeTasks(tasks[tname], data);
+      } else {
+        tasks[tname] = {
+          totalQ:    data.totalQ,
+          questions: data.questions,
+          students:  data.students,
+          hasLevels: data.hasLevels
+        };
+      }
+    }
+
+    if (!Object.keys(tasks).length) throw new Error('לא נמצאו משימות בקבצי הדוח');
+
+    activeTask = null;
+    renderFilters();
+    renderAll();
+
+    document.getElementById('uploadScreen').style.display  = 'none';
+    document.getElementById('reportScreen').style.display  = 'block';
+
+  } catch(e) {
+    err.textContent = 'שגיאה: ' + e.message;
+    err.style.display = 'block';
+  } finally {
+    btn.disabled = false; btn.textContent = 'צור דוח';
+  }
+}
+
+// ══════════════════════════ FILTERS ══════════════════════════
+function renderFilters() {
+  const taskNames = Object.keys(tasks);
+  let html = '<button class="filter-btn active" onclick="setFilter(null,this)">כל המשימות</button>';
+  for (const t of taskNames)
+    html += `<button class="filter-btn" onclick="setFilter(${JSON.stringify(t)},this)">${esc(t)}</button>`;
+  document.getElementById('taskFilters').innerHTML = html;
+}
+
+function setFilter(taskName, btn) {
+  activeTask = taskName;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAll();
+}
+
+function getFilteredTasks() {
+  if (activeTask) return [[activeTask, tasks[activeTask]]];
+  return Object.entries(tasks);
+}
+
+// ══════════════════════════ TABS ══════════════════════════
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+function renderAll() {
+  renderTab1();
+  renderTab2();
+  renderTab3();
+}
+
+// ══════════════════════════ TAB 1 — DETAIL TABLE ══════════════════════════
+function renderTab1() {
+  const filtered = getFilteredTasks();
+  let html = '';
+
+  for (const [taskName, task] of filtered) {
+    const allLevelNames = [...new Set(task.questions.map(q => q.level))];
+    const showLevels    = task.hasLevels && allLevelNames.length > 1;
+
+    html += `<h3 style="margin:16px 0 10px;color:#2c3e50">${esc(taskName)}</h3>`;
+    html += `<div style="overflow-x:auto"><table class="rpt-table"><thead><tr>
+      <th>שם תלמיד/ה</th>
+      <th>שאלות שנענו</th>
+      <th>% השלמה</th>
+      <th>ציון ממוצע</th>`;
+
+    if (showLevels) {
+      for (const ln of LEVEL_NAMES) {
+        if (allLevelNames.includes(ln))
+          html += `<th>${esc(ln)}</th>`;
+      }
+    }
+
+    html += `<th style="background:#1e8449">מצוין<br>90–100</th>
+      <th style="background:#1a5276">טוב מאוד<br>75–89</th>
+      <th style="background:#117a65">טוב<br>60–74</th>
+      <th style="background:#935116">מתקשה<br>40–59</th>
+      <th style="background:#922b21">רחוק מהיעד<br>1–39</th>
+      <th style="background:#717d7e">לא פתר/ה<br>0</th>
+    </tr></thead><tbody>`;
+
+    for (const {name, gender} of roster) {
+      const normName  = name;
+      const rawScores = findStudentScores(task, normName);
+      const stats     = computeStudentStats(rawScores, task.questions, task.totalQ, gender);
+
+      if (!stats || stats.notStarted) {
+        const label = gender === 'נקבה' ? 'טרם עשתה' : 'טרם עשה';
+        const cols  = 4 + (showLevels ? allLevelNames.filter(l=>LEVEL_NAMES.includes(l)).length : 0) + 6;
+        html += `<tr><td>${esc(name)}</td><td colspan="${cols-1}" style="color:#aaa;font-style:italic">${label}</td></tr>`;
+        continue;
+      }
+
+      const avgDisp = stats.avg !== null
+        ? `${stats.avg} <span style="font-size:.72rem;color:#888">(מתוך ${stats.solvedCount} מתוך ${task.totalQ} שאלות)</span>`
+        : '—';
+      const lv = stats.avg !== null ? getLevel(stats.avg) : null;
+
+      html += `<tr>
+        <td>${esc(name)}</td>
+        <td>${stats.answeredCount} / ${task.totalQ}</td>
+        <td>${stats.pct}%</td>
+        <td>${lv ? `<span class="badge lbadge lb-${lv}">` : ''}${stats.avg ?? '—'}${lv ? '</span>' : ''}<br><small style="color:#888">${stats.solvedCount}/${task.totalQ}</small></td>`;
+
+      if (showLevels) {
+        for (const ln of LEVEL_NAMES) {
+          if (!allLevelNames.includes(ln)) continue;
+          const ls = stats.levelStats[ln];
+          if (!ls) { html += '<td>—</td>'; continue; }
+          if (ls.noAnswer) {
+            html += `<td style="color:#aaa">${gender==='נקבה'?'לא ענתה':'לא ענה'}</td>`;
+          } else {
+            const ll = ls.avg !== null ? getLevel(ls.avg) : null;
+            html += `<td>${ll?`<span class="badge lbadge lb-${ll}">`:''} ${ls.avg ?? '—'}${ll?'</span>':''}<br><small style="color:#888">${ls.solvedCount} שאלות</small></td>`;
+          }
+        }
+      }
+
+      const b = stats.bands;
+      html += `<td>${b.excellent||''}</td><td>${b.good||''}</td><td>${b.basic||''}</td><td>${b.struggle||''}</td><td>${b.far||''}</td><td>${b.notdone||''}</td></tr>`;
+    }
+
+    html += '</tbody></table></div>';
+  }
+
+  document.getElementById('t1c').innerHTML = html || '<p style="color:#aaa;padding:20px">אין נתונים</p>';
+}
+
+// ══════════════════════════ TAB 2 — STUDENT CARDS ══════════════════════════
+function renderTab2() {
+  const filtered = getFilteredTasks();
+  let html = '<div class="cards-grid">';
+
+  for (const [taskName, task] of filtered) {
+    const allLevelNames = [...new Set(task.questions.map(q => q.level))];
+    const showLevels    = task.hasLevels && allLevelNames.length > 1;
+
+    for (const {name, gender} of roster) {
+      const rawScores = findStudentScores(task, name);
+      const stats     = computeStudentStats(rawScores, task.questions, task.totalQ, gender);
+
+      const isFemale = gender === 'נקבה';
+
+      if (!stats || stats.notStarted) {
+        html += `<div class="card">
+          <div class="card-header">
+            <div><div class="card-name">${esc(name)}</div><div class="card-task">${esc(taskName)}</div></div>
+          </div>
+          <p class="notstarted-text">${isFemale ? 'טרם עשתה' : 'טרם עשה'}</p>
+        </div>`;
+        continue;
+      }
+
+      const lv      = stats.avg !== null ? getLevel(stats.avg) : null;
+      const lvColor = lv ? LEVEL_COLOR[lv] : '#aaa';
+
+      let levelsHtml = '';
+      if (showLevels) {
+        levelsHtml = '<div class="card-levels">';
+        for (const ln of LEVEL_NAMES) {
+          if (!allLevelNames.includes(ln)) continue;
+          const ls = stats.levelStats[ln];
+          if (!ls) continue;
+          if (ls.noAnswer) {
+            levelsHtml += `<div class="level-row"><span class="level-name">${esc(ln)}</span><span style="color:#aaa">${isFemale?'לא ענתה':'לא ענה'}</span></div>`;
+          } else {
+            const ll = ls.avg !== null ? getLevel(ls.avg) : null;
+            levelsHtml += `<div class="level-row">
+              <span class="level-name">${esc(ln)}</span>
+              <span class="level-score">${ll?`<span class="badge lbadge lb-${ll}">`:''}${ls.avg ?? '—'}${ll?'</span>':''} <small style="color:#888">(${ls.solvedCount} שאלות)</small></span>
+            </div>`;
+          }
+        }
+        levelsHtml += '</div>';
+      }
+
+      const bandsHtml = Object.entries(stats.bands)
+        .filter(([,c])=>c>0)
+        .map(([k,c])=>bandChip(k,c)).join('');
+
+      html += `<div class="card" style="border-top-color:${lvColor}">
+        <div class="card-header">
+          <div><div class="card-name">${esc(name)}</div><div class="card-task">${esc(taskName)}</div></div>
+          <div class="card-avg">
+            <span class="avg-val" style="color:${lvColor}">${stats.avg ?? '—'}</span>
+            <span class="avg-basis">מבוסס על ${stats.solvedCount} מתוך ${task.totalQ}</span>
+          </div>
+        </div>
+        ${levelsHtml}
+        <div class="bands-row">${bandsHtml}</div>
+        <div class="progress-wrap">
+          <div class="progress-label"><span>השלמה</span><span>${stats.pct}%</span></div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${stats.pct}%;background:${lvColor}"></div></div>
+        </div>
+      </div>`;
+    }
+  }
+
+  html += '</div>';
+  document.getElementById('t2c').innerHTML = html;
+}
+
+// ══════════════════════════ TAB 3 — CLASS SUMMARY ══════════════════════════
+function renderTab3() {
+  const filtered = getFilteredTasks();
+  let html = '';
+
+  for (const [taskName, task] of filtered) {
+    let completed = 0, notStarted = 0;
+    const bandTotals = {excellent:0,good:0,basic:0,struggle:0,far:0,notdone:0};
+
+    for (const {name, gender} of roster) {
+      const rawScores = findStudentScores(task, name);
+      const stats     = computeStudentStats(rawScores, task.questions, task.totalQ, gender);
+      if (!stats || stats.notStarted) { notStarted++; continue; }
+      completed++;
+      for (const [k,v] of Object.entries(stats.bands)) bandTotals[k] += v;
+    }
+
+    const total     = roster.length;
+    const totalBand = Object.values(bandTotals).reduce((a,b)=>a+b,0);
+
+    const bands = [
+      {k:'excellent', l:'מצוין'},
+      {k:'good',      l:'טוב מאוד'},
+      {k:'basic',     l:'טוב'},
+      {k:'struggle',  l:'מתקשה'},
+      {k:'far',       l:'רחוק מהיעד'},
+      {k:'notdone',   l:'לא פתר/ה'},
+    ];
+
+    const chartRows = bands.map(({k,l}) => {
+      const cnt = bandTotals[k];
+      const pct = totalBand > 0 ? Math.round(cnt/totalBand*100) : 0;
+      return `<div class="chart-row">
+        <div class="chart-lbl">${l}</div>
+        <div class="chart-bar-wrap">
+          <div class="chart-bar" style="width:${pct}%;background:${LEVEL_COLOR[k]}">${pct > 5 ? pct+'%' : ''}</div>
+        </div>
+        <div class="chart-num">${cnt}</div>
+      </div>`;
+    }).join('');
+
+    html += `<div class="summary-section">
+      <div class="summary-task-name">${esc(taskName)}</div>
+      <div class="summary-stats">
+        <div class="stat-box"><div class="stat-val">${total}</div><div class="stat-lbl">סה"כ תלמידים</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:#27ae60">${completed}</div><div class="stat-lbl">ביצעו</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:#e74c3c">${notStarted}</div><div class="stat-lbl">טרם ביצעו</div></div>
+        <div class="stat-box"><div class="stat-val">${total>0?Math.round(completed/total*100):0}%</div><div class="stat-lbl">אחוז ביצוע</div></div>
+      </div>
+      <div class="chart-wrap">${chartRows}</div>
+    </div>`;
+  }
+
+  document.getElementById('t3c').innerHTML = html || '<p style="color:#aaa;padding:20px">אין נתונים</p>';
+}
+
+// ══════════════════════════ NAME MATCHING ══════════════════════════
+function findStudentScores(task, rosterName) {
+  const rn = norm(rosterName);
+  // exact match first
+  if (task.students[rn] !== undefined) return task.students[rn];
+  // fuzzy: try every key
+  for (const [k,v] of Object.entries(task.students)) {
+    if (norm(k) === rn) return v;
+  }
+  return null;
+}
+</script>
+</body>
+</html>
